@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prop Copilot</title>
+<style>
+  :root {
+    --bg: #0d1014; --panel: #151a21; --line: #252c36; --text: #e6e9ee; --muted: #8a94a3;
+    --good: #3fb68b; --bad: #e5534b; --warn: #d4a72c; --accent: #4c8dff; --floor: #e5534b55;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); }
+  header { display: flex; align-items: baseline; gap: 16px; padding: 18px 24px; border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 18px; margin: 0; letter-spacing: .02em; }
+  header .sub { color: var(--muted); font-size: 13px; }
+  header .totals { margin-left: auto; display: flex; gap: 20px; font-variant-numeric: tabular-nums; }
+  header .totals b { display: block; font-size: 16px; }
+  header .totals span { color: var(--muted); font-size: 12px; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 20px; padding: 20px 24px; }
+  @media (max-width: 1000px) { main { grid-template-columns: 1fr; } }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; align-content: start; }
+  .card, .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+  .card h2 { font-size: 15px; margin: 0; display: flex; align-items: center; gap: 8px; }
+  .card .prog { color: var(--muted); font-size: 12px; margin: 2px 0 12px; }
+  .pill { font-size: 11px; padding: 2px 8px; border-radius: 99px; border: 1px solid; margin-left: auto; text-transform: uppercase; letter-spacing: .04em; }
+  .s-active, .s-funded { color: var(--good); border-color: var(--good); }
+  .s-target_reached, .s-passed { color: var(--accent); border-color: var(--accent); }
+  .s-paused_today { color: var(--warn); border-color: var(--warn); }
+  .s-failed { color: var(--bad); border-color: var(--bad); }
+  .eq { font-size: 24px; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .pnl { font-size: 13px; margin-left: 8px; }
+  .pos { color: var(--good); } .neg { color: var(--bad); }
+  .track { position: relative; height: 26px; margin: 14px 0 6px; }
+  .track .bar { position: absolute; top: 10px; left: 0; right: 0; height: 6px; border-radius: 3px;
+                background: linear-gradient(90deg, var(--bad) 0%, #2a313c 18%, #2a313c 82%, var(--accent) 100%); opacity: .8; }
+  .track .mk { position: absolute; top: 2px; width: 2px; height: 22px; background: var(--muted); }
+  .track .mk.eqm { background: var(--text); width: 3px; top: 0; height: 26px; }
+  .track .mk.day { background: var(--warn); }
+  .scale { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; margin-top: 12px; }
+  .grid div span { display: block; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+  .grid div b { font-variant-numeric: tabular-nums; font-weight: 500; }
+  .next { margin-top: 12px; padding: 10px; border-radius: 8px; background: #0f1318; border: 1px solid var(--line); }
+  .next .r { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .msgs { margin: 6px 0 0; padding-left: 16px; color: var(--muted); font-size: 12px; }
+  .msgs li.w { color: var(--warn); }
+  .row { display: flex; gap: 8px; margin-top: 10px; }
+  input, select, button { font: inherit; color: var(--text); background: #0f1318; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; min-width: 0; }
+  button { background: var(--accent); border-color: var(--accent); color: #fff; cursor: pointer; }
+  button.ghost { background: transparent; color: var(--text); border-color: var(--line); }
+  .panel { margin-bottom: 16px; }
+  .panel h3 { margin: 0 0 10px; font-size: 14px; }
+  .panel label { display: block; color: var(--muted); font-size: 12px; margin-top: 8px; }
+  .panel input, .panel select { width: 100%; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 10px; font-variant-numeric: tabular-nums; }
+  td, th { padding: 4px 6px; border-bottom: 1px solid var(--line); text-align: right; }
+  td:first-child, th:first-child { text-align: left; }
+  th { color: var(--muted); font-weight: 500; }
+  .note { color: var(--muted); font-size: 12px; margin-top: 8px; }
+  .empty { color: var(--muted); padding: 40px; text-align: center; border: 1px dashed var(--line); border-radius: 10px; }
+  .err { color: var(--bad); font-size: 12px; margin-top: 6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Prop Copilot</h1>
+  <div class="sub">rules engine · risk guard · multi-account tracker</div>
+  <div class="totals" id="totals"></div>
+</header>
+<main>
+  <section class="cards" id="cards"><div class="empty">Loading…</div></section>
+  <aside>
+    <div class="panel">
+      <h3>Plan a trade across accounts</h3>
+      <div class="two">
+        <div><label>Symbol</label><input id="sg-sym" value="EURUSD"></div>
+        <div><label>Side</label><select id="sg-side"><option>buy</option><option>sell</option></select></div>
+        <div><label>Entry</label><input id="sg-entry" type="number" step="any"></div>
+        <div><label>Stop</label><input id="sg-stop" type="number" step="any"></div>
+        <div><label>Target (optional)</label><input id="sg-tp" type="number" step="any"></div>
+        <div style="align-self:end"><button id="sg-go" style="width:100%">Size it</button></div>
+      </div>
+      <div id="sg-out"></div>
+      <div class="note">Planning only. Send orders with <code>propcopilot signal … --execute</code>.</div>
+    </div>
+    <div class="panel">
+      <h3>Add account</h3>
+      <div class="two">
+        <div><label>Id</label><input id="ac-id" placeholder="FTMO-1"></div>
+        <div><label>Size</label><select id="ac-size"></select></div>
+      </div>
+      <label>Program</label><select id="ac-prog"></select>
+      <div class="row"><button id="ac-go">Add</button></div>
+      <div id="ac-err" class="err"></div>
+    </div>
+    <div class="panel">
+      <h3>Pass odds: fixed risk vs copilot</h3>
+      <label>Program / size</label>
+      <div class="two"><select id="sm-prog"></select><select id="sm-size"></select></div>
+      <div class="two">
+        <div><label>Win rate</label><input id="sm-wr" type="number" step="0.01" value="0.45"></div>
+        <div><label>Avg win (R)</label><input id="sm-aw" type="number" step="0.1" value="1.8"></div>
+        <div><label>Trades / day</label><input id="sm-tpd" type="number" value="3"></div>
+        <div><label>Risk % / trade</label><input id="sm-risk" type="number" step="0.05" value="1"></div>
+      </div>
+      <div class="row"><button id="sm-go">Simulate 1,000 challenges</button></div>
+      <div id="sm-out"></div>
+    </div>
+  </aside>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money = (x) => x == null ? "–" : Math.round(x).toLocaleString();
+const pct = (x) => x == null ? "–" : (x * 100).toFixed(1) + "%";
+async function api(path, body) {
+  const r = await fetch(path, body ? {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)} : {});
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+
+function card(a) {
+  const lo = a.max_floor, hi = a.target == null ? a.equity * 1.05 : (a.equity - a.profit) + (a.required_profit ?? a.target);
+  const pos = (v) => Math.max(0, Math.min(100, (v - lo) / (hi - lo) * 100));
+  const nt = a.next_trade;
+  const msgs = (nt.allowed ? [] : nt.reasons).map((m) => `<li>${esc(m)}</li>`).join("")
+             + nt.warnings.map((m) => `<li class="w">${esc(m)}</li>`).join("")
+             + (a.status === "failed" ? `<li>${esc(a.reason)}</li>` : "");
+  const initial = a.equity - a.profit - (a.equity - a.balance);
+  return `<article class="card">
+    <h2>${esc(a.id)} <span class="pill s-${esc(a.status)}">${esc(a.status.replace("_", " "))}</span></h2>
+    <div class="prog">${esc(a.program)} · ${esc(a.phase)} · ${esc(a.dd_mode)}${a.verified && a.verified.targets === false ? " · targets unverified" : ""}</div>
+    <div><span class="eq">${money(a.equity)}</span><span class="pnl ${a.profit >= 0 ? "pos" : "neg"}">${a.profit >= 0 ? "+" : ""}${money(a.profit)}</span></div>
+    <div class="track" title="max-loss floor → target">
+      <div class="bar"></div>
+      <div class="mk" style="left:${pos(initial)}%" title="start"></div>
+      ${a.daily_floor != null ? `<div class="mk day" style="left:${pos(a.daily_floor)}%" title="daily floor ${money(a.daily_floor)}"></div>` : ""}
+      <div class="mk eqm" style="left:${pos(a.equity)}%" title="equity"></div>
+    </div>
+    <div class="scale"><span>floor ${money(lo)}</span><span>${a.target == null ? "funded" : "target " + money(hi)}</span></div>
+    <div class="grid">
+      <div><span>Progress</span><b>${a.progress_pct == null ? "–" : a.progress_pct + "%"}</b></div>
+      <div><span>Days</span><b>${a.days_traded} / ${a.min_days}</b></div>
+      <div><span>Day room</span><b>${money(a.daily_headroom)}</b></div>
+      <div><span>Max-loss room</span><b>${money(a.max_headroom)}</b></div>
+      <div><span>Today</span><b class="${a.today_pnl >= 0 ? "pos" : "neg"}">${money(a.today_pnl)}</b></div>
+      <div><span>Consistency</span><b>${a.consistency_pct ? (a.consistency_ok ? "ok" : "best day " + money(a.best_day)) : "–"}</b></div>
+    </div>
+    <div class="next">
+      <span style="color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.04em">Next trade</span>
+      <div class="r">${nt.allowed ? `risk ≤ ${money(nt.max_risk)} <span style="font-size:12px;color:var(--muted)">${nt.risk_pct}% · ${esc(nt.mode)}</span>` : `<span class="neg">no trade</span>`}</div>
+      ${msgs ? `<ul class="msgs">${msgs}</ul>` : ""}
+    </div>
+    <div class="row">
+      ${a.status === "passed" ? `<button data-adv="${esc(a.id)}">Advance to next phase</button>` :
+        `<input type="number" step="any" placeholder="closed trade P&L" data-pnl="${esc(a.id)}" style="flex:1"><button class="ghost" data-book="${esc(a.id)}">Book</button>`}
+    </div>
+  </article>`;
+}
+
+async function refresh() {
+  try {
+    const s = await api("/api/status");
+    const acc = s.accounts;
+    $("cards").innerHTML = acc.length ? acc.map(card).join("") : `<div class="empty">No accounts yet. Add one on the right, or <code>propcopilot account add A1 --program ftmo_2step --size 100000</code></div>`;
+    const live = acc.filter((a) => a.status !== "failed");
+    const risk = live.reduce((t, a) => t + (a.next_trade.allowed ? a.next_trade.max_risk : 0), 0);
+    $("totals").innerHTML = `<div><b>${live.length}/${acc.length}</b><span>accounts alive</span></div>
+      <div><b>${money(acc.reduce((t, a) => t + a.profit, 0))}</b><span>total P&amp;L</span></div>
+      <div><b>${money(risk)}</b><span>risk budget, next trade</span></div>`;
+    document.querySelectorAll("[data-book]").forEach((b) => b.onclick = async () => {
+      const id = b.dataset.book, v = document.querySelector(`[data-pnl="${CSS.escape(id)}"]`).value;
+      if (v === "") return;
+      await api("/api/trade", {id, pnl: parseFloat(v)}); refresh();
+    });
+    document.querySelectorAll("[data-adv]").forEach((b) => b.onclick = async () => { await api("/api/advance", {id: b.dataset.adv}); refresh(); });
+  } catch (e) { $("cards").innerHTML = `<div class="empty err">${esc(e.message)}</div>`; }
+}
+
+let firms = [];
+function fillSizes(progSel, sizeSel) {
+  const f = firms.find((x) => x.id === progSel.value);
+  sizeSel.innerHTML = (f ? f.sizes : []).map((s) => `<option value="${s}">${s.toLocaleString()}</option>`).join("");
+  if (f && f.sizes.includes(100000)) sizeSel.value = 100000; else if (f) sizeSel.value = f.sizes[Math.min(1, f.sizes.length - 1)];
+}
+async function init() {
+  firms = await api("/api/firms");
+  for (const [p, s] of [["ac-prog", "ac-size"], ["sm-prog", "sm-size"]]) {
+    $(p).innerHTML = firms.map((f) => `<option value="${esc(f.id)}">${esc(f.firm)} · ${esc(f.name)}</option>`).join("");
+    $(p).onchange = () => fillSizes($(p), $(s));
+    fillSizes($(p), $(s));
+  }
+  refresh();
+  setInterval(refresh, 10000);
+}
+
+$("ac-go").onclick = async () => {
+  $("ac-err").textContent = "";
+  try { await api("/api/account", {id: $("ac-id").value.trim(), program: $("ac-prog").value, size: $("ac-size").value}); $("ac-id").value = ""; refresh(); }
+  catch (e) { $("ac-err").textContent = e.message; }
+};
+
+$("sg-go").onclick = async () => {
+  try {
+    const r = await api("/api/signal", {symbol: $("sg-sym").value, side: $("sg-side").value, entry: $("sg-entry").value, stop: $("sg-stop").value, target: $("sg-tp").value || null});
+    $("sg-out").innerHTML = `<table><tr><th>account</th><th>action</th><th>lots</th><th>risk</th></tr>` +
+      r.plans.map((p) => `<tr><td>${esc(p.account_id)}</td><td class="${p.action === "trade" ? "pos" : "neg"}">${p.action}</td><td>${p.lots || "–"}</td><td>${p.risk ? money(p.risk) : "–"}</td></tr>` +
+        (p.action === "skip" ? `<tr><td colspan="4" class="note">${esc(p.reasons.join("; "))}</td></tr>` : "")).join("") +
+      `</table>` + (r.rr ? `<div class="note">reward:risk ${r.rr.toFixed(2)}</div>` : "");
+  } catch (e) { $("sg-out").innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+};
+
+$("sm-go").onclick = async () => {
+  $("sm-out").innerHTML = `<div class="note">running…</div>`;
+  try {
+    const r = await api("/api/simulate", {program: $("sm-prog").value, size: $("sm-size").value, win_rate: $("sm-wr").value, avg_win: $("sm-aw").value, tpd: $("sm-tpd").value, risk: $("sm-risk").value});
+    const row = (k, f) => `<tr><td>${k}</td><td>${f(r.fixed)}</td><td>${f(r.adaptive)}</td></tr>`;
+    $("sm-out").innerHTML = `<table><tr><th></th><th>fixed</th><th>copilot</th></tr>` +
+      row("pass", (x) => pct(x.pass_prob)) +
+      row("blown", (x) => pct(Object.entries(x.fail_reasons).filter(([k]) => k.startsWith("fail")).reduce((t, [, v]) => t + v, 0))) +
+      row("parked / timeout", (x) => pct(x.timeouts)) +
+      row("days p50", (x) => x.days_to_pass.p50 ?? "–") +
+      row("payout prob.", (x) => pct(x.funded_payout_prob)) +
+      row("EV / attempt", (x) => money(x.ev)) + `</table>
+      <div class="note">expectancy ${r.fixed.expectancy_r.toFixed(3)}R per trade after costs${r.fixed.expectancy_r <= 0 ? " — no policy fixes a negative edge" : ""}</div>`;
+  } catch (e) { $("sm-out").innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+};
+init();
+</script>
+</body>
+</html>

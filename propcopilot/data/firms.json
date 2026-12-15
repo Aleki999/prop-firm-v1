@@ -1,0 +1,188 @@
+{
+  "schemaVersion": 1,
+  "lastReviewed": "2026-12-15",
+  "disclaimer": "Prop firms change rules often and many let you pick options at checkout. Drawdown semantics for most programs are taken from the MIT-licensed kburrus64-max/prop-firm-rules dataset (verified 2026-10-04 against each firm's pages). Profit targets, minimum days and consistency figures marked unverified are the commonly published values; check the firm's current terms and edit this file or pass your own rules file with --rules.",
+  "vocabulary": {
+    "daily_loss.base": "initial = allowance is pct of initial balance; reference = pct of the day-start reference value",
+    "daily_loss.reference": "balance = day-start balance; max = higher of day-start balance and day-start equity",
+    "daily_loss.kind": "hard = touching the floor fails the account; pause = trading is halted for the rest of the day",
+    "max_dd.mode": "static | trailing_eod (highest end-of-day balance) | trailing_closed (highest closed balance) | trailing_intraday (peak equity incl. open profit)",
+    "max_dd.lock_at_pct": "floor stops trailing once it reaches initial * (1 + lock_at_pct/100); null = never locks"
+  },
+  "programs": [
+    {
+      "id": "ftmo_2step", "firm": "FTMO", "name": "FTMO Challenge 2-Step", "market": "cfd", "currency": "USD",
+      "sizes": [10000, 25000, 50000, 100000, 200000],
+      "reset": {"tz": "Europe/Prague", "hour": 0},
+      "daily_loss": {"pct": 5, "base": "initial", "reference": "balance", "kind": "hard"},
+      "max_dd": {"pct": 10, "mode": "static", "lock_at_pct": null},
+      "phases": [
+        {"name": "Challenge", "target_pct": 10, "min_days": 4, "max_days": null, "consistency_pct": null},
+        {"name": "Verification", "target_pct": 5, "min_days": 4, "max_days": null, "consistency_pct": null}
+      ],
+      "funded": {"split": 0.8, "consistency_pct": null},
+      "fee_by_size": {"10000": 89, "25000": 250, "50000": 345, "100000": 540, "200000": 1080},
+      "policy": {"copy_own_accounts": "allowed", "cross_account_hedging": "banned", "ea": "allowed"},
+      "verified": {"drawdown": true, "targets": false, "fees": false},
+      "sources": ["https://ftmo.com/en/trading-objectives/", "https://ftmo.com/en/forbidden-trading-practices/"]
+    },
+    {
+      "id": "ftmo_1step", "firm": "FTMO", "name": "FTMO Challenge 1-Step", "market": "cfd", "currency": "USD",
+      "sizes": [10000, 25000, 50000, 100000, 200000],
+      "reset": {"tz": "Europe/Prague", "hour": 0},
+      "daily_loss": {"pct": 3, "base": "initial", "reference": "balance", "kind": "hard"},
+      "max_dd": {"pct": 10, "mode": "trailing_eod", "lock_at_pct": null},
+      "phases": [
+        {"name": "Challenge", "target_pct": 10, "min_days": 0, "max_days": null, "consistency_pct": 50}
+      ],
+      "funded": {"split": 0.8, "consistency_pct": null},
+      "fee_by_size": {"100000": 540},
+      "policy": {"copy_own_accounts": "allowed", "cross_account_hedging": "banned", "ea": "allowed"},
+      "verified": {"drawdown": true, "targets": false, "fees": false},
+      "sources": ["https://ftmo.com/en/trading-objectives/"]
+    },
+    {
+      "id": "fundednext_stellar_2step", "firm": "FundedNext", "name": "Stellar 2-Step (CFD)", "market": "cfd", "currency": "USD",
+      "sizes": [6000, 15000, 25000, 50000, 100000, 200000],
+      "reset": {"tz": "America/New_York", "hour": 17},
+      "daily_loss": {"pct": 5, "base": "initial", "reference": "balance", "kind": "hard"},
+      "max_dd": {"pct": 10, "mode": "static", "lock_at_pct": null},
+      "phases": [
+        {"name": "Phase 1", "target_pct": 8, "min_days": 5, "max_days": null, "consistency_pct": null},
+        {"name": "Phase 2", "target_pct": 5, "min_days": 5, "max_days": null, "consistency_pct": null}
+      ],
+      "funded": {"split": 0.8, "consistency_pct": null},
+      "fee_by_size": {"100000": 549},
+      "policy": {"copy_own_accounts": "challenge_only_300k_cap", "cross_account_hedging": "banned", "cloud_copier": "banned", "ea": "restricted"},
+      "verified": {"drawdown": true, "targets": false, "fees": false},
+      "sources": ["https://help.fundednext.com/en/articles/8019811-how-can-i-calculate-the-daily-loss-limit", "https://help.fundednext.com/en/articles/8019805-what-is-the-copy-trading-rule-at-fundednext"]
+    },
+    {
+      "id": "the5ers_high_stakes", "firm": "The5ers", "name": "High Stakes (2-Step)", "market": "cfd", "currency": "USD",
+      "sizes": [2500, 5000, 10000, 25000, 50000, 100000],
+      "reset": {"tz": "America/New_York", "hour": 17},
+      "daily_loss": {"pct": 5, "base": "reference", "reference": "max", "kind": "hard"},
+      "max_dd": {"pct": 10, "mode": "static", "lock_at_pct": null},
+      "phases": [
+        {"name": "Step 1", "target_pct": 8, "min_days": 3, "max_days": null, "consistency_pct": null},
+        {"name": "Step 2", "target_pct": 5, "min_days": 3, "max_days": null, "consistency_pct": null}
+      ],
+      "funded": {"split": 0.8, "consistency_pct": null},
+      "fee_by_size": {"100000": 495},
+      "policy": {"copy_own_accounts": "unknown", "cross_account_hedging": "banned", "ea": "allowed"},
+      "verified": {"drawdown": true, "targets": false, "fees": false},
+      "sources": ["https://the5ers.com/high-stakes/"]
+    },
+    {
+      "id": "fundingpips_2step", "firm": "FundingPips", "name": "2-Step (5% daily)", "market": "cfd", "currency": "USD",
+      "sizes": [5000, 10000, 25000, 50000, 100000],
+      "reset": {"tz": "America/New_York", "hour": 17},
+      "daily_loss": {"pct": 5, "base": "reference", "reference": "max", "kind": "hard"},
+      "max_dd": {"pct": 10, "mode": "static", "lock_at_pct": null},
+      "phases": [
+        {"name": "Student", "target_pct": 8, "min_days": 3, "max_days": null, "consistency_pct": null},
+        {"name": "Practitioner", "target_pct": 5, "min_days": 3, "max_days": null, "consistency_pct": null}
+      ],
+      "funded": {"split": 0.8, "consistency_pct": null},
+      "fee_by_size": {"100000": 529},
+      "policy": {"copy_own_accounts": "unknown", "cross_account_hedging": "banned", "ea": "restricted"},
+      "verified": {"drawdown": true, "targets": false, "fees": false},
+      "sources": ["https://fundingpips.com/"]
+    },
+    {
+      "id": "alpha_pro_8", "firm": "Alpha Capital", "name": "Alpha Pro 8%", "market": "cfd", "currency": "USD",
+      "sizes": [5000, 10000, 25000, 50000, 100000, 200000],
+      "reset": {"tz": "America/New_York", "hour": 17},
+      "daily_loss": {"pct": 4, "base": "reference", "reference": "balance", "kind": "hard"},
+      "max_dd": {"pct": 8, "mode": "static", "lock_at_pct": null},
+      "phases": [
+        {"name": "Phase 1", "target_pct": 8, "min_days": 3, "max_days": null, "consistency_pct": null},
+        {"name": "Phase 2", "target_pct": 5, "min_days": 3, "max_days": null, "consistency_pct": null}
+      ],
+      "funded": {"split": 0.8, "consistency_pct": null},
+      "fee_by_size": {"100000": 497},
+      "policy": {"copy_own_accounts": "unknown", "cross_account_hedging": "banned", "ea": "restricted"},
+      "verified": {"drawdown": true, "targets": false, "fees": false},
+      "sources": ["https://alphacapitalgroup.uk/"]
+    },
+    {
+      "id": "e8_one", "firm": "E8 Markets", "name": "E8 One", "market": "cfd", "currency": "USD",
+      "sizes": [5000, 10000, 25000, 50000, 100000, 200000],
+      "reset": {"tz": "America/New_York", "hour": 17},
+      "daily_loss": {"pct": 4, "base": "initial", "reference": "balance", "kind": "hard"},
+      "max_dd": {"pct": 6, "mode": "trailing_closed", "lock_at_pct": 0},
+      "phases": [
+        {"name": "Evaluation", "target_pct": 9, "min_days": 0, "max_days": null, "consistency_pct": null}
+      ],
+      "funded": {"split": 0.8, "consistency_pct": 40},
+      "fee_by_size": {"100000": 588},
+      "policy": {"copy_own_accounts": "unknown", "cross_account_hedging": "banned", "ea": "restricted"},
+      "verified": {"drawdown": false, "targets": false, "fees": false},
+      "sources": ["https://e8markets.com/"]
+    },
+    {
+      "id": "blue_guardian_2step", "firm": "Blue Guardian", "name": "Standard 2-Step", "market": "cfd", "currency": "USD",
+      "sizes": [10000, 25000, 50000, 100000, 200000],
+      "reset": {"tz": "America/New_York", "hour": 17},
+      "daily_loss": {"pct": 4, "base": "initial", "reference": "max", "kind": "hard"},
+      "max_dd": {"pct": 8, "mode": "static", "lock_at_pct": null},
+      "phases": [
+        {"name": "Phase 1", "target_pct": 8, "min_days": 3, "max_days": null, "consistency_pct": null},
+        {"name": "Phase 2", "target_pct": 4, "min_days": 3, "max_days": null, "consistency_pct": null}
+      ],
+      "funded": {"split": 0.85, "consistency_pct": null},
+      "fee_by_size": {"100000": 497},
+      "policy": {"copy_own_accounts": "unknown", "cross_account_hedging": "banned", "ea": "restricted"},
+      "verified": {"drawdown": true, "targets": false, "fees": false},
+      "sources": ["https://blueguardian.com/"]
+    },
+    {
+      "id": "topstep_combine", "firm": "Topstep", "name": "Trading Combine", "market": "futures", "currency": "USD",
+      "sizes": [50000, 100000, 150000],
+      "reset": {"tz": "America/Chicago", "hour": 16},
+      "daily_loss": null,
+      "max_dd": {"amount_by_size": {"50000": 2000, "100000": 3000, "150000": 4500}, "mode": "trailing_eod", "lock_at_pct": 0},
+      "phases": [
+        {"name": "Combine", "target_by_size": {"50000": 3000, "100000": 6000, "150000": 9000}, "min_days": 2, "max_days": null, "consistency_pct": 50}
+      ],
+      "funded": {"split": 0.9, "consistency_pct": null},
+      "fee_by_size": {"50000": 49, "100000": 99, "150000": 149},
+      "fee_billing": "monthly",
+      "policy": {"copy_own_accounts": "allowed", "cross_account_hedging": "banned", "ea": "allowed"},
+      "verified": {"drawdown": true, "targets": false, "fees": false},
+      "sources": ["https://help.topstep.com/"]
+    },
+    {
+      "id": "apex_eod_eval", "firm": "Apex Trader Funding", "name": "EOD Evaluation", "market": "futures", "currency": "USD",
+      "sizes": [25000, 50000, 100000, 150000],
+      "reset": {"tz": "America/New_York", "hour": 17},
+      "daily_loss": {"amount_by_size": {"25000": 500, "50000": 1000, "100000": 1500, "150000": 2000}, "base": "initial", "reference": "balance", "kind": "pause"},
+      "max_dd": {"amount_by_size": {"25000": 1000, "50000": 2000, "100000": 3000, "150000": 4000}, "mode": "trailing_eod", "lock_at_pct": null},
+      "phases": [
+        {"name": "Evaluation", "target_by_size": {"25000": 1500, "50000": 3000, "100000": 6000, "150000": 9000}, "min_days": 1, "max_days": null, "consistency_pct": null}
+      ],
+      "funded": {"split": 0.9, "consistency_pct": 50},
+      "fee_by_size": {"50000": 167},
+      "fee_billing": "monthly",
+      "policy": {"copy_own_accounts": "allowed", "cross_account_hedging": "banned", "ea": "banned_fully_automated"},
+      "verified": {"drawdown": true, "targets": false, "fees": false},
+      "sources": ["https://apextraderfunding.com/"]
+    },
+    {
+      "id": "apex_intraday_eval", "firm": "Apex Trader Funding", "name": "Intraday Trailing Evaluation", "market": "futures", "currency": "USD",
+      "sizes": [25000, 50000, 100000, 150000],
+      "reset": {"tz": "America/New_York", "hour": 17},
+      "daily_loss": null,
+      "max_dd": {"amount_by_size": {"25000": 1000, "50000": 2000, "100000": 3000, "150000": 4000}, "mode": "trailing_intraday", "lock_at_pct": null},
+      "phases": [
+        {"name": "Evaluation", "target_by_size": {"25000": 1500, "50000": 3000, "100000": 6000, "150000": 9000}, "min_days": 1, "max_days": null, "consistency_pct": null}
+      ],
+      "funded": {"split": 0.9, "consistency_pct": 50},
+      "fee_by_size": {"50000": 167},
+      "fee_billing": "monthly",
+      "policy": {"copy_own_accounts": "allowed", "cross_account_hedging": "banned", "ea": "banned_fully_automated"},
+      "verified": {"drawdown": true, "targets": false, "fees": false},
+      "sources": ["https://apextraderfunding.com/"]
+    }
+  ]
+}
