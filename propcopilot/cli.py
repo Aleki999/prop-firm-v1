@@ -270,8 +270,8 @@ def cmd_bridge(args) -> None:
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ea, dest)
             print(f"copied → {dest}")
-        print("\nIn MetaTrader 5: Navigator > Expert Advisors > right-click > Refresh, then double-click\n"
-              "PropCopilotBridge (MetaEditor compiles it) and drag it onto any one chart.\n"
+        print("\nIn MetaTrader 5: press F4 (MetaEditor), open Experts > PropCopilotBridge.mq5, press Compile.\n"
+              "Then Navigator > Expert Advisors > right-click > Refresh, and drag PropCopilotBridge onto one chart.\n"
               "Read-only by default; set InpAllowTrading=true and turn on Algo Trading to let\n"
               "`propcopilot signal --execute` place orders.")
     elif args.action == "path":

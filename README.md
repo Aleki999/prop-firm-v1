@@ -168,8 +168,9 @@ commands file. No cloud service and no password are involved: everything stays i
    If no folder is found: in MetaTrader 5 choose *File → Open Data Folder*, then pass the
    `MQL5` folder with `--mql5-dir`.
 
-2. **In MetaTrader 5:** *Navigator → Expert Advisors → right-click → Refresh*. Double-click
-   **PropCopilotBridge** (MetaEditor compiles it), then drag it onto **one** chart. It starts
+2. **In MetaTrader 5:** press F4 to open MetaEditor, open *Experts → PropCopilotBridge.mq5*
+   and press **Compile** (0 errors expected). Back in MetaTrader: *Navigator → Expert Advisors →
+   right-click → Refresh*, then drag **PropCopilotBridge** onto **one** chart. It starts
    **read-only**.
 
 3. **Check the connection:**
