@@ -9,7 +9,7 @@ description = "Prop-firm challenge copilot: exact rule engine, adaptive risk gua
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "MIT"}
-dependencies = []
+dependencies = ["tzdata; platform_system == 'Windows'"]  # zoneinfo needs an IANA tz database on Windows
 
 [project.optional-dependencies]
 mt5 = ["MetaTrader5; platform_system == 'Windows'"]
