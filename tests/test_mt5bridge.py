@@ -37,7 +37,12 @@ class FakeEA:
               "day_start_balance": self.day_start_balance, "specs": self.specs}
         tmp = self.dir / f"{self.login}_state.tmp"
         tmp.write_text(json.dumps(st))
-        tmp.replace(self.dir / f"{self.login}_state.json")
+        for _ in range(50):
+            try:
+                tmp.replace(self.dir / f"{self.login}_state.json")
+                return
+            except PermissionError:   # Windows: a reader has the file open. The real EA's FileMove
+                time.sleep(0.02)      # fails the same way and simply retries on its next timer tick
 
     def process(self) -> int:
         f = self.dir / f"{self.login}_commands.txt"
@@ -65,7 +70,8 @@ class FakeEA:
             with open(self.dir / f"{self.login}_results.txt", "a") as fh:
                 fh.write(f"{p[0]}|{res}\r\n")
             done += 1
-        self.export()
+        if done:
+            self.export()
         return done
 
     def run_in_background(self, seconds=15.0):
