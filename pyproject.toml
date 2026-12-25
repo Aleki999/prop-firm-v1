@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "propcopilot"
+version = "0.1.0"
+description = "Prop-firm challenge copilot: exact rule engine, adaptive risk guard, multi-account tracker and Monte Carlo pass-odds simulator."
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+dependencies = ["tzdata; platform_system == 'Windows'"]  # zoneinfo needs an IANA tz database on Windows
+
+[project.optional-dependencies]
+mt5 = ["MetaTrader5; platform_system == 'Windows'"]
+dev = ["pytest>=7"]
+
+[project.scripts]
+propcopilot = "propcopilot.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["propcopilot*"]
+
+[tool.setuptools.package-data]
+propcopilot = ["data/*.json", "web/*", "mql5/*"]

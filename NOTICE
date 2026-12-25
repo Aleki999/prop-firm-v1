@@ -1,0 +1,9 @@
+propcopilot includes data adapted from:
+
+  prop-firm-rules (https://github.com/kburrus64-max/prop-firm-rules)
+  Copyright (c) 2026 FloorGuard. MIT License.
+  -> drawdown/daily-loss semantics in propcopilot/data/firms.json
+
+Design ideas (no code copied) from the MIT-licensed projects
+LuxAlgo/prop-firm-sim, MT5-Automation-Labs/mt5-prop-firm-guard, Makeph/prop-ev,
+Viprasol-Tech/claude-prop-firm-skills and Do-T224/propcopy.
