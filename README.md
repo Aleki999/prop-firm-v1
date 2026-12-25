@@ -32,6 +32,40 @@ simulates your pass odds before you pay for a challenge.
 pip install -e .            # or run in place with: python -m propcopilot …
 ```
 
+<details>
+<summary><b>macOS setup</b></summary>
+
+The Python that ships with macOS (`/usr/bin/python3`, from the Xcode command-line tools) is
+3.9, and propcopilot needs 3.10 or newer. Install a current Python with
+[Homebrew](https://brew.sh) or from [python.org](https://www.python.org/downloads/macos/):
+
+```bash
+brew install python
+```
+
+Then, from the repository folder:
+
+```bash
+python3 -m venv .venv
+```
+
+```bash
+source .venv/bin/activate
+```
+
+```bash
+pip install -e .
+```
+
+```bash
+propcopilot dashboard
+```
+
+Open http://127.0.0.1:8765 in your browser. Everything except the MT5 connection works the
+same on macOS (see [Brokers](#brokers)). Run `source .venv/bin/activate` again in each new
+terminal window before using `propcopilot`.
+</details>
+
 ```bash
 propcopilot firms
 ```
@@ -105,13 +139,19 @@ block-bootstraps your own streaks.
 ## Brokers
 
 * **paper** (default): fills recorded in the state file.
-* **mt5**: `pip install MetaTrader5` (Windows), then
+* **mt5** (Windows only): `pip install MetaTrader5`, then
   `propcopilot account add FTMO-1 --program ftmo_2step --size 100000 --broker mt5 --login 1234567 --server FTMO-Demo --path "C:/…/terminal64.exe"`.
   Put the password in the `PROPCOPILOT_MT5_1234567` environment variable; it's never stored.
   `propcopilot sync` pulls balance, equity, positions and closed deals.
   `propcopilot signal … --execute` sends the planned orders with stops. Use one terminal
   install per account, as trade copiers do. *The MT5 adapter follows the documented API but
   could not be run in CI. Test on a demo account first.*
+* **On a Mac:** MetaQuotes' `MetaTrader5` Python package is Windows-only, and MetaTrader 5
+  for Mac is a Windows build running inside a compatibility layer, so `--broker mt5` won't
+  work there. Your options: track MT5 accounts with `propcopilot trade` (after each close)
+  or `propcopilot import` (the terminal's history exported as CSV), or run propcopilot with
+  `--broker mt5` on a Windows PC or Windows VPS. Avoid cloud copy/bridge services: several
+  firms ban them (FundedNext, for example).
 * Futures platforms (Tradovate, Rithmic, ProjectX): book trades with `propcopilot trade` or
   `propcopilot import` for now. An adapter only needs `snapshot / place / flatten`
   (see `propcopilot/brokers/base.py`).
