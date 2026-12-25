@@ -68,6 +68,14 @@ DEFAULT_INSTRUMENTS.update({
 })
 
 
+def base_symbol(symbol: str) -> str:
+    """Broker symbol without its suffix: EURUSD.r, EURUSDm, US30.cash, XAUUSD+ -> EURUSD, EURUSD, US30, XAUUSD."""
+    import re
+    head = re.split(r"[._\-+#!]", symbol.strip(), maxsplit=1)[0]
+    head = re.sub(r"[a-z]+$", "", head) if head[:1].isupper() else head
+    return re.sub(r"[^A-Za-z0-9]", "", head).upper()
+
+
 def lookup(symbol: str, table: Optional[dict[str, Instrument]] = None) -> Instrument:
     table = table or DEFAULT_INSTRUMENTS
     s = symbol.upper().replace("/", "").replace(".", "")
@@ -75,6 +83,13 @@ def lookup(symbol: str, table: Optional[dict[str, Instrument]] = None) -> Instru
         if cand in table:
             return table[cand]
     raise KeyError(f"unknown instrument {symbol!r}; add it to an instruments file")
+
+
+def lookup_group(symbol: str, table: Optional[dict[str, Instrument]] = None) -> str:
+    try:
+        return lookup(symbol, table).group
+    except KeyError:
+        return ""
 
 
 def size_position(inst: Instrument, entry: float, stop: float, max_risk: float,

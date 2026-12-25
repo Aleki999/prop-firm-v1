@@ -22,4 +22,4 @@ propcopilot = "propcopilot.cli:main"
 include = ["propcopilot*"]
 
 [tool.setuptools.package-data]
-propcopilot = ["data/*.json", "web/*"]
+propcopilot = ["data/*.json", "web/*", "mql5/*"]

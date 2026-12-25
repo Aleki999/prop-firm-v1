@@ -23,7 +23,7 @@ from typing import Optional
 
 from .account import FAILED, Account, Position
 from .guard import RiskPolicy, advise
-from .instruments import DEFAULT_INSTRUMENTS, Instrument, lookup, size_position
+from .instruments import DEFAULT_INSTRUMENTS, Instrument, base_symbol, lookup, lookup_group, size_position
 from .rules import build_program, load_catalog
 
 DEFAULT_STATE = Path(os.environ.get("PROPCOPILOT_STATE", Path.home() / ".propcopilot" / "state.json"))
@@ -59,6 +59,7 @@ class Signal:
 class OrderPlan:
     account_id: str
     action: str                # trade | skip
+    symbol: str = ""           # the account's own broker symbol (e.g. EURUSD.r)
     lots: float = 0.0
     risk: float = 0.0
     max_risk: float = 0.0
@@ -162,10 +163,10 @@ class Portfolio:
     def compliance_issues(self, sig: Signal, targets: list[Account]) -> dict[str, list[str]]:
         """Per-account blocking issues for this signal (empty list = ok)."""
         issues: dict[str, list[str]] = {a.id: [] for a in targets}
-        sym = sig.symbol.upper()
+        sym = base_symbol(sig.symbol)
         opposite = "sell" if sig.side == "buy" else "buy"
         holders = [a for a in self.accounts.values()
-                   if any(p["symbol"].upper() == sym and p["side"] == opposite for p in a.positions)]
+                   if any(base_symbol(p["symbol"]) == sym and p["side"] == opposite for p in a.positions)]
         if holders:
             names = ", ".join(a.id for a in holders)
             for a in targets:
@@ -178,28 +179,50 @@ class Portfolio:
         return issues
 
     # ------------------------------------------------------------ planning
+    def instrument_for(self, acct: Account, symbol: str) -> Instrument:
+        """The account's broker spec when its bridge reported one, else the default table."""
+        specs = (acct.broker or {}).get("specs") or {}
+        if specs:
+            want = symbol.upper().replace("/", "")
+            names = sorted(specs, key=len)
+            match = next((n for n in names if n.upper() == want), None)
+            match = match or next((n for n in names if n.upper().startswith(want)), None)
+            if match:
+                sp = specs[match]
+                # point_value from the terminal is already in the account currency
+                return Instrument(match, float(sp["point_value"]), float(sp["lot_step"]), float(sp["min_lot"]),
+                                  float(sp["max_lot"]), quote="USD", group=lookup_group(want, self.instruments))
+        return lookup(symbol, self.instruments)
+
     def plan(self, sig: Signal, account_ids: Optional[list[str]] = None,
              now: Optional[datetime] = None) -> list[OrderPlan]:
         self.tick(now)
         targets = [self.get(i) for i in account_ids] if account_ids else [
             a for a in self.accounts.values() if a.status != FAILED]
-        inst = lookup(sig.symbol, self.instruments)
         issues = self.compliance_issues(sig, targets)
         same_firm: dict[str, int] = {}
         for a in targets:
             same_firm[a.program.firm] = same_firm.get(a.program.firm, 0) + 1
         plans = []
         for a in targets:
-            plan = OrderPlan(a.id, "skip")
+            plan = OrderPlan(a.id, "skip", symbol=sig.symbol.upper())
+            try:
+                inst = self.instrument_for(a, sig.symbol)
+            except KeyError as e:
+                plan.reasons.append(str(e).strip("'\""))
+                plans.append(plan)
+                continue
+            plan.symbol = inst.symbol
             if issues[a.id]:
                 plan.reasons += issues[a.id]
                 plans.append(plan)
                 continue
-            if a.program.market == "futures" and inst.lot_step < 1:
+            from_broker = bool((a.broker or {}).get("specs")) and inst.symbol in (a.broker or {}).get("specs", {})
+            if not from_broker and a.program.market == "futures" and inst.lot_step < 1:
                 plan.reasons.append(f"{inst.symbol} is a CFD symbol; {a.program.firm} is a futures account")
                 plans.append(plan)
                 continue
-            if a.program.market == "cfd" and inst.lot_step >= 1 and inst.symbol not in ("6E", "M6E"):
+            if not from_broker and a.program.market == "cfd" and inst.lot_step >= 1 and inst.symbol not in ("6E", "M6E"):
                 plan.reasons.append(f"{inst.symbol} is a futures contract; {a.program.firm} is a CFD account")
                 plans.append(plan)
                 continue

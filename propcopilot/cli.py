@@ -62,8 +62,13 @@ def cmd_account(args) -> None:
     pf = _pf(args)
     if args.action == "add":
         broker = {"kind": args.broker}
+        if args.broker in ("mt5", "mt5bridge") and not args.login:
+            sys.exit(f"--broker {args.broker} needs --login (the MT5 account number)")
         if args.login:
-            broker.update(login=args.login, server=args.server, path=args.path)
+            broker["login"] = int(args.login) if str(args.login).isdigit() else args.login
+            for k in ("server", "path", "files_dir"):
+                if getattr(args, k, None):
+                    broker[k] = getattr(args, k)
         a = pf.add_account(args.id, args.program, args.size, args.phase, broker)
         pf.save()
         print(f"added {a.id}: {a.program.label} - phase {a.phase.name}, target {_money(a.phase.target)}, "
@@ -185,7 +190,7 @@ def cmd_signal(args) -> None:
             a = pf.get(p.account_id)
             kind = (a.broker or {}).get("kind", "paper")
             br = get_broker(kind)
-            fill = br.place(a.broker, sig.symbol, sig.side, p.lots, sig.stop, sig.target, comment="propcopilot")
+            fill = br.place(a.broker, p.symbol or sig.symbol, sig.side, p.lots, sig.stop, sig.target, comment="propcopilot")
             if fill.ok:
                 pf.record_fill(a.id, sig, p.lots, p.risk, fill.ticket)
             fills.append({"account": a.id, "ok": fill.ok, "ticket": fill.ticket, "message": fill.message})
@@ -196,17 +201,81 @@ def cmd_signal(args) -> None:
     _out(args, [p.to_dict() for p in plans], text)
 
 
-def cmd_sync(args) -> None:
+def _sync_once(args) -> list[dict]:
     from .sync import sync_account
     pf = _pf(args)
-    ids = args.ids or list(pf.accounts)
+    ids = args.ids or [i for i, a in pf.accounts.items() if (a.broker or {}).get("kind", "paper") != "paper"]
+    out = []
     for i in ids:
         try:
             r = sync_account(pf.get(i), instruments=pf.instruments)
         except Exception as e:  # report and continue with the other accounts
             r = {"account": i, "error": str(e)}
-        print(json.dumps(r, default=str))
+        out.append(r)
     pf.save()
+    return out
+
+
+def cmd_sync(args) -> None:
+    import time
+    if not args.watch:
+        for r in _sync_once(args):
+            print(json.dumps(r, default=str))
+        return
+    print(f"syncing every {args.watch:g}s - Ctrl+C to stop")
+    last = {}
+    try:
+        while True:
+            for r in _sync_once(args):
+                key = r.get("account")
+                line = json.dumps({k: v for k, v in r.items() if k != "warnings"}, default=str)
+                if last.get(key) != line or r.get("error"):
+                    stamp = datetime.now().strftime("%H:%M:%S")
+                    print(f"{stamp} {line}")
+                    for w in r.get("warnings", []):
+                        print(f"{stamp}   ! {w}")
+                    last[key] = line
+            time.sleep(args.watch)
+    except KeyboardInterrupt:
+        pass
+
+
+def cmd_bridge(args) -> None:
+    import shutil
+    from importlib import resources
+    from .brokers.mt5bridge import find_bridge_dirs, find_mql5_dirs
+    ea = Path(str(resources.files("propcopilot") / "mql5" / "PropCopilotBridge.mq5"))
+    if args.action == "find":
+        dirs = find_mql5_dirs()
+        bridges = find_bridge_dirs()
+        if not dirs:
+            print("no MetaTrader 5 data folder found. Open MT5 once, or pass the folder with "
+                  "PROPCOPILOT_MT5_FILES=/path/to/MQL5")
+            return
+        print("MetaTrader 5 data folders:")
+        for d in dirs:
+            print(f"  {d}")
+        if not bridges:
+            print("\nno running bridge yet - `propcopilot bridge install`, then attach PropCopilotBridge to a chart")
+        for b in bridges:
+            state = "live" if b["age_s"] < 30 else f"stale ({b['age_s']:.0f}s old)"
+            print(f"\nlogin {b['login']} on {b['server']}: balance {_money(b['balance'])}, equity {_money(b['equity'])}, "
+                  f"{state}, trading {'enabled' if b['trade_allowed'] else 'off'}\n  {b['dir']}")
+    elif args.action == "install":
+        targets = [Path(args.mql5_dir).expanduser()] if args.mql5_dir else find_mql5_dirs()
+        if not targets:
+            sys.exit("no MetaTrader 5 data folder found - pass --mql5-dir (in MT5: File > Open Data Folder > MQL5)")
+        for t in targets:
+            dest = t / "Experts" / "PropCopilotBridge.mq5"
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ea, dest)
+            print(f"copied → {dest}")
+        print("\nIn MetaTrader 5: Navigator > Expert Advisors > right-click > Refresh, then double-click\n"
+              "PropCopilotBridge (MetaEditor compiles it) and drag it onto any one chart.\n"
+              "Read-only by default; set InpAllowTrading=true and turn on Algo Trading to let\n"
+              "`propcopilot signal --execute` place orders.")
+    elif args.action == "path":
+        print(ea)
 
 
 def cmd_import(args) -> None:
@@ -299,7 +368,9 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--program")
     s.add_argument("--size", type=float)
     s.add_argument("--phase", type=int, default=0, help="0 = first phase; number of phases = funded")
-    s.add_argument("--broker", default="paper", choices=["paper", "mt5"])
+    s.add_argument("--broker", default="paper", choices=["paper", "mt5bridge", "mt5"],
+                   help="mt5bridge = MT5 via the PropCopilotBridge EA (macOS, Windows, Wine); mt5 = MetaTrader5 Python package (Windows)")
+    s.add_argument("--files-dir", help="mt5bridge: the terminal's MQL5/Files/propcopilot folder (default: found automatically)")
     s.add_argument("--login")
     s.add_argument("--server")
     s.add_argument("--path", help="terminal64.exe of this account's MT5 install")
@@ -337,7 +408,13 @@ def build_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("sync", help="pull balances/positions/deals from brokers")
     s.add_argument("ids", nargs="*")
+    s.add_argument("--watch", type=float, metavar="SECONDS", help="keep syncing every N seconds")
     s.set_defaults(fn=cmd_sync)
+
+    s = sub.add_parser("bridge", help="MetaTrader 5 file bridge (works on macOS): find / install / path")
+    s.add_argument("action", choices=["find", "install", "path"])
+    s.add_argument("--mql5-dir", help="install: the terminal's MQL5 folder (default: every one found)")
+    s.set_defaults(fn=cmd_bridge)
 
     s = sub.add_parser("import", help="replay a CSV trade history into an account")
     s.add_argument("id")

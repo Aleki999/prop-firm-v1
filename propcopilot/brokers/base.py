@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Optional, Protocol
 
 
@@ -9,7 +9,8 @@ class BrokerAccount:
     balance: float
     equity: float
     positions: list          # [{ticket, symbol, side, lots, entry, stop, profit}]
-    closed_today: list       # [{ticket, symbol, pnl}] realized since the last sync
+    closed_today: list       # [{deal, ticket, symbol, pnl, close?, today?}] recent closed deals
+    extra: dict = field(default_factory=dict)   # adapter-specific: specs, day_start_balance, ...
 
 
 @dataclass
